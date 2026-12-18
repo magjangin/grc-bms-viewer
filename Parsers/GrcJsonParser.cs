@@ -19,6 +19,9 @@ public static class GrcJsonParser
     {
         public int Id { get; set; }
         public List<JsonBpmEntry>? BpmMap { get; set; }
+        // StartSample/Offset의 의미(부호·단위)는 실제 게임 데이터로 아직 검증되지 않아 적용하지 않는다.
+        // 노트(PerfectSample)와 BPM(bpmMap.StartSample)이 같은 오디오 샘플 시계라고 보고,
+        // 0마디(첫 BPM 시작점)의 오디오 시각은 BmsExporter가 #BMSEDITER_OFFSET으로 기록한다.
         public int StartSample { get; set; }
         public int Offset { get; set; }
     }
@@ -75,7 +78,6 @@ public static class GrcJsonParser
 
         double TimeToMeasureBeat(double sec)
         {
-            if (sec <= 0) return 0;
             int idx = 0;
             for (int i = 1; i < bpmEvents.Count; i++)
             {
@@ -83,7 +85,8 @@ public static class GrcJsonParser
                 else break;
             }
             var ev = bpmEvents[idx];
-            return ev.MeasureBeat + Math.Max(0, sec - ev.TimeSec) * (ev.Bpm / 240.0);
+            // 첫 BPM 시작점보다 앞선 노트는 첫 BPM으로 역산(음수 마디)해 시각을 보존한다. 출력 시 마디 단위로 밀어 담는다.
+            return ev.MeasureBeat + (sec - ev.TimeSec) * (ev.Bpm / 240.0);
         }
 
         var laneNames = new[] { "L0", "L1", "L2", "L3", "R0", "R1", "R2", "R3" };
