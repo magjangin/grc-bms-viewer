@@ -433,7 +433,7 @@ public static class GameBundleScanner
             string source = res["m_Source"].AsString;
             long offset = res["m_Offset"].AsLong;
             long size = res["m_Size"].AsLong;
-            if (!string.IsNullOrEmpty(source) && size > 0)
+            if (!string.IsNullOrEmpty(source) && offset >= 0 && size > 0 && size <= int.MaxValue)
             {
                 string fileName = Path.GetFileName(source);
                 foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
@@ -441,8 +441,13 @@ public static class GameBundleScanner
                     if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
                         dir.Name.EndsWith(fileName, StringComparison.OrdinalIgnoreCase))
                     {
+                        if (offset > dir.DecompressedSize || size > dir.DecompressedSize - offset)
+                            return null;
                         var reader = bunInst.file.DataReader;
-                        reader.Position = dir.Offset + offset;
+                        long pos = dir.Offset + offset;
+                        if (pos < 0 || pos > reader.BaseStream.Length || size > reader.BaseStream.Length - pos)
+                            return null;
+                        reader.Position = pos;
                         return reader.ReadBytes((int)size);
                     }
                 }
