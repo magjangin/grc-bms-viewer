@@ -49,13 +49,16 @@ public static class GrcJsonParser
 
     public static ParsedChart Parse(string songId, string chartName, string? musicJson, string notesJson)
     {
-        var music = !string.IsNullOrWhiteSpace(musicJson)
-            ? JsonSerializer.Deserialize<JsonMusicData>(musicJson, JsonOpts)
+        string? cleanMusicJson = musicJson?.TrimStart('\uFEFF');
+        string cleanNotesJson = notesJson.TrimStart('\uFEFF');
+
+        var music = !string.IsNullOrWhiteSpace(cleanMusicJson)
+            ? JsonSerializer.Deserialize<JsonMusicData>(cleanMusicJson, JsonOpts)
             : null;
-        var noteWrap = JsonSerializer.Deserialize<JsonNoteArray>(notesJson, JsonOpts);
+        var noteWrap = JsonSerializer.Deserialize<JsonNoteArray>(cleanNotesJson, JsonOpts);
 
         var rawBpms = (music?.BpmMap ?? [])
-            .Where(b => b.SetBPM > 0)
+            .Where(b => b != null && double.IsFinite(b.SetBPM) && b.SetBPM > 0)
             .OrderBy(b => b.StartSample)
             .ToList();
 
@@ -70,7 +73,7 @@ public static class GrcJsonParser
             double t = rawBpms[i].StartSample / SampleRate;
             if (i > 0)
             {
-                double dt = (rawBpms[i].StartSample - rawBpms[i - 1].StartSample) / SampleRate;
+                double dt = ((double)rawBpms[i].StartSample - rawBpms[i - 1].StartSample) / SampleRate;
                 accBeat += dt * (rawBpms[i - 1].SetBPM / 240.0);
             }
             bpmEvents.Add(new BpmEvent(t, accBeat, rawBpms[i].SetBPM));
@@ -94,11 +97,17 @@ public static class GrcJsonParser
 
         foreach (var n in noteWrap?.AllNoteData ?? [])
         {
+            if (n == null) continue;
             double startSec = n.PerfectSample / SampleRate;
             double endSec = startSec;
             if (n.ConnectNodeDataArray is { Count: > 0 } conn)
             {
-                int maxSample = conn.Max(c => c.PerfectSample);
+                int maxSample = n.PerfectSample;
+                foreach (var c in conn)
+                {
+                    if (c != null && c.PerfectSample > maxSample)
+                        maxSample = c.PerfectSample;
+                }
                 if (maxSample > n.PerfectSample)
                     endSec = maxSample / SampleRate;
             }
@@ -120,9 +129,13 @@ public static class GrcJsonParser
             ));
         }
 
-        notes.Sort((a, b) => a.TimeSec.CompareTo(b.TimeSec));
+        notes.Sort((a, b) =>
+        {
+            int c = a.TimeSec.CompareTo(b.TimeSec);
+            return c != 0 ? c : a.LaneIndex.CompareTo(b.LaneIndex);
+        });
         double duration = notes.Count > 0 ? notes.Max(n => n.EndTimeSec) : 0;
-        var preview = notesJson.Length <= 12000 ? notesJson : notesJson[..12000] + "\n... (생략됨)";
+        var preview = cleanNotesJson.Length <= 12000 ? cleanNotesJson : cleanNotesJson[..12000] + "\n... (생략됨)";
 
         return new ParsedChart(
             GameKind.Grc,

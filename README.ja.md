@@ -32,5 +32,6 @@
 ## ビルドと実行
 ```powershell
 dotnet build GrcBmsViewer.csproj -c Release
+dotnet test GrcBmsViewer.Tests\GrcBmsViewer.Tests.csproj -c Release
 dotnet run --project GrcBmsViewer.csproj -c Release
 ```

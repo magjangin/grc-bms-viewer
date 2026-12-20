@@ -19,11 +19,13 @@ public partial class MainWindow : Window
     private SongEntry? _currentSong;
     private ParsedChart? _currentChart;
     private WriteableBitmap? _currentCoverBitmap;
+    private WriteableBitmap? _exportingCoverBitmap;
     private string _currentBms = string.Empty;
     private string _currentWarning = string.Empty;
     private readonly GameKind? _fixedGame;
     private bool _suppressGameChanged = true;
     // 늦게 끝난 이전 로드 결과가 현재 선택을 덮어쓰지 않도록 요청 세대 번호로 구분
+    private int _scanGeneration;
     private int _songLoadGeneration;
     private int _chartLoadGeneration;
     private bool _exportBusy;
@@ -88,6 +90,7 @@ public partial class MainWindow : Window
     {
         var game = SelectedGame;
         var root = PathBox.Text ?? string.Empty;
+        int scanGeneration = ++_scanGeneration;
         StatusText.Text = "스캔 중...";
         _songLoadGeneration++;
         _chartLoadGeneration++;
@@ -95,24 +98,29 @@ public partial class MainWindow : Window
         ChartCombo.ItemsSource = null;
         _currentSong = null;
         _currentChart = null;
-        _currentCoverBitmap = null;
+        _currentSlots = [];
         _currentBms = string.Empty;
         _currentWarning = string.Empty;
-        CoverImage.Source = null;
+        ReplaceCoverBitmap(null);
         NoCoverText.IsVisible = true;
         SongTitleText.Text = "곡을 선택하세요";
+        ChartInfoText.Text = "곡과 차트를 선택하면 커버와 BMS가 표시됩니다.";
+        BmsPreviewBox.Text = string.Empty;
+        RawPreviewBox.Text = string.Empty;
         UpdateExportButtons();
 
         try
         {
             var songs = await Task.Run(() => GameBundleScanner.ScanSongs(game, root));
+            if (scanGeneration != _scanGeneration) return;
             _allSongs = songs.ToList();
             ApplyFilter();
             StatusText.Text = $"{_allSongs.Count}곡 발견";
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"스캔 실패: {ex.Message}";
+            if (scanGeneration == _scanGeneration)
+                StatusText.Text = $"스캔 실패: {ex.Message}";
         }
     }
 
@@ -140,10 +148,12 @@ public partial class MainWindow : Window
         _currentBms = string.Empty;
         _currentWarning = string.Empty;
         _currentSlots = [];
-        _currentCoverBitmap = null;
+        ReplaceCoverBitmap(null);
         SongTitleText.Text = song.Title;
+        ChartInfoText.Text = "차트를 불러오는 중...";
+        BmsPreviewBox.Text = string.Empty;
+        RawPreviewBox.Text = string.Empty;
         ChartCombo.ItemsSource = null;
-        CoverImage.Source = null;
         NoCoverText.IsVisible = true;
         UpdateExportButtons();
 
@@ -162,12 +172,33 @@ public partial class MainWindow : Window
                     new Vector(96, 96),
                     PixelFormat.Bgra8888,
                     AlphaFormat.Unpremul);
-                using (var fb = wb.Lock())
+                try
                 {
-                    Marshal.Copy(c.Bgra, 0, fb.Address, Math.Min(c.Bgra.Length, fb.RowBytes * c.Height));
+                    using (var fb = wb.Lock())
+                    {
+                        int srcStride = c.Width * 4;
+                        if (fb.RowBytes == srcStride)
+                        {
+                            Marshal.Copy(c.Bgra, 0, fb.Address, Math.Min(c.Bgra.Length, fb.RowBytes * c.Height));
+                        }
+                        else
+                        {
+                            int copyBytes = Math.Min(srcStride, fb.RowBytes);
+                            for (int y = 0; y < c.Height; y++)
+                            {
+                                int srcOffset = y * srcStride;
+                                if (srcOffset + copyBytes > c.Bgra.Length) break;
+                                Marshal.Copy(c.Bgra, srcOffset, fb.Address + y * fb.RowBytes, copyBytes);
+                            }
+                        }
+                    }
                 }
-                _currentCoverBitmap = wb;
-                CoverImage.Source = wb;
+                catch
+                {
+                    wb.Dispose();
+                    throw;
+                }
+                ReplaceCoverBitmap(wb);
                 NoCoverText.IsVisible = false;
             }
 
@@ -175,6 +206,8 @@ public partial class MainWindow : Window
             ChartCombo.ItemsSource = _currentSlots.Select(c2 => c2.Name).ToList();
             if (_currentSlots.Count > 0)
                 ChartCombo.SelectedIndex = 0;
+            else
+                ChartInfoText.Text = "표시할 차트가 없습니다.";
         }
         catch (Exception ex)
         {
@@ -185,12 +218,10 @@ public partial class MainWindow : Window
 
     private async void OnChartSelected(object? sender, SelectionChangedEventArgs e)
     {
-        int songIdx = SongList.SelectedIndex;
+        var song = _currentSong;
         int chartIdx = ChartCombo.SelectedIndex;
-        if (songIdx < 0 || songIdx >= _filteredSongs.Count) return;
-        if (chartIdx < 0 || chartIdx >= _currentSlots.Count) return;
+        if (song == null || chartIdx < 0 || chartIdx >= _currentSlots.Count) return;
 
-        var song = _filteredSongs[songIdx];
         var slot = _currentSlots[chartIdx];
         int generation = ++_chartLoadGeneration;
         _currentChart = null;
@@ -240,6 +271,8 @@ public partial class MainWindow : Window
             });
             if (file == null) return;
             await using var stream = await file.OpenWriteAsync();
+            if (stream.CanSeek)
+                stream.SetLength(0);
             await using var writer = new StreamWriter(stream);
             await writer.WriteAsync(bms);
             StatusText.Text = WithWarning($"저장됨: {file.Name}", warning);
@@ -281,6 +314,7 @@ public partial class MainWindow : Window
         var song = _currentSong;
         var slots = _currentSlots.ToList();
         var coverBmp = _currentCoverBitmap;
+        _exportingCoverBitmap = coverBmp;
         BeginExport();
         try
         {
@@ -340,8 +374,27 @@ public partial class MainWindow : Window
         }
         finally
         {
+            var doneCover = _exportingCoverBitmap;
+            _exportingCoverBitmap = null;
+            if (doneCover != null && !ReferenceEquals(doneCover, _currentCoverBitmap))
+                doneCover.Dispose();
             EndExport();
         }
+    }
+
+    private void ReplaceCoverBitmap(WriteableBitmap? next)
+    {
+        var prev = _currentCoverBitmap;
+        _currentCoverBitmap = next;
+        CoverImage.Source = next;
+        if (prev != null && !ReferenceEquals(prev, _exportingCoverBitmap))
+            prev.Dispose();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        ReplaceCoverBitmap(null);
+        base.OnClosed(e);
     }
 
     private void BeginExport()

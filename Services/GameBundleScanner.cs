@@ -108,6 +108,8 @@ public static class GameBundleScanner
         return list;
     }
 
+    private static readonly string[] DifficultySuffixes = ["_EASY", "_NORMAL", "_HARD", "_EXPART", "_EXPERT"];
+
     private static IReadOnlyList<SongEntry> ScanGrc(string gameRoot)
     {
         var aaDir = Path.Combine(gameRoot, "GUNVOLT_RECORDS_Cychronicle_Data", "StreamingAssets", "aa", "StandaloneWindows64");
@@ -132,24 +134,28 @@ public static class GameBundleScanner
             try
             {
                 var bun = am.LoadBundleFile(file);
+                if (bun?.file == null) return;
                 var afile = am.LoadAssetsFileFromBundle(bun, 0);
+                if (afile?.file == null) return;
                 foreach (var info in afile.file.AssetInfos)
                 {
                     var typeId = (AssetClassID)info.TypeId;
                     if (typeId == AssetClassID.TextAsset)
                     {
                         var bf = am.GetBaseField(afile, info);
-                        string name = bf["m_Name"].AsString;
+                        if (bf == null) continue;
+                        string? name = bf["m_Name"].AsString;
+                        if (string.IsNullOrEmpty(name)) continue;
                         var bytes = bf["m_Script"].AsByteArray;
-                        if (bytes.Length < 10) continue;
-                        string head = Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 120));
+                        if (bytes == null || bytes.Length < 10) continue;
+                        var head = bytes.AsSpan(0, Math.Min(bytes.Length, 1024));
 
-                        if (head.Contains("\"allNoteData\"", StringComparison.Ordinal))
+                        if (head.IndexOf("\"allNoteData\""u8) >= 0)
                         {
                             string songId = StripDifficultySuffix(name);
                             chartEntries.Add((songId, name, file));
                         }
-                        else if (head.Contains("\"bpmMap\"", StringComparison.Ordinal))
+                        else if (head.IndexOf("\"bpmMap\""u8) >= 0)
                         {
                             musicBundles[name] = file;
                         }
@@ -157,7 +163,9 @@ public static class GameBundleScanner
                     else if (typeId == AssetClassID.Texture2D)
                     {
                         var bf = am.GetBaseField(afile, info);
-                        string name = bf["m_Name"].AsString;
+                        if (bf == null) continue;
+                        string? name = bf["m_Name"].AsString;
+                        if (string.IsNullOrEmpty(name)) continue;
                         if (name.StartsWith("ArtWork_", StringComparison.OrdinalIgnoreCase))
                         {
                             string key = name["ArtWork_".Length..];
@@ -169,7 +177,9 @@ public static class GameBundleScanner
                     else if (typeId == AssetClassID.AudioClip)
                     {
                         var bf = am.GetBaseField(afile, info);
-                        string name = bf["m_Name"].AsString;
+                        if (bf == null) continue;
+                        string? name = bf["m_Name"].AsString;
+                        if (string.IsNullOrEmpty(name)) continue;
                         if (name.StartsWith("PCD_RHYTHM_", StringComparison.OrdinalIgnoreCase))
                         {
                             string key = name["PCD_RHYTHM_".Length..];
@@ -212,7 +222,7 @@ public static class GameBundleScanner
 
     private static string StripDifficultySuffix(string name)
     {
-        foreach (var suffix in new[] { "_EASY", "_NORMAL", "_HARD", "_EXPART", "_EXPERT" })
+        foreach (var suffix in DifficultySuffixes)
         {
             if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
                 return name[..^suffix.Length];
@@ -229,13 +239,16 @@ public static class GameBundleScanner
         try
         {
             var bun = am.LoadBundleFile(song.BundlePath);
+            if (bun?.file == null) return slots;
             var afile = am.LoadAssetsFileFromBundle(bun, 0);
+            if (afile?.file == null) return slots;
             foreach (var info in afile.file.AssetInfos)
             {
                 if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
                 var bf = am.GetBaseField(afile, info);
-                string name = bf["m_Name"].AsString;
-                if (name.StartsWith("SXGTBIN_", StringComparison.OrdinalIgnoreCase))
+                if (bf == null) continue;
+                string? name = bf["m_Name"].AsString;
+                if (!string.IsNullOrEmpty(name) && name.StartsWith("SXGTBIN_", StringComparison.OrdinalIgnoreCase))
                     slots.Add(new ChartSlot(name, song.BundlePath));
             }
         }
@@ -274,13 +287,19 @@ public static class GameBundleScanner
         try
         {
             var bun = am.LoadBundleFile(bundlePath);
+            if (bun?.file == null) return null;
             var afile = am.LoadAssetsFileFromBundle(bun, 0);
+            if (afile?.file == null) return null;
             foreach (var info in afile.file.AssetInfos)
             {
                 if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
                 var bf = am.GetBaseField(afile, info);
+                if (bf == null) continue;
                 if (string.Equals(bf["m_Name"].AsString, assetName, StringComparison.OrdinalIgnoreCase))
-                    return Encoding.UTF8.GetString(bf["m_Script"].AsByteArray);
+                {
+                    var bytes = bf["m_Script"].AsByteArray;
+                    return bytes != null ? Encoding.UTF8.GetString(bytes) : null;
+                }
             }
             return null;
         }
@@ -300,7 +319,9 @@ public static class GameBundleScanner
         try
         {
             var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
+            if (bun?.file == null) return null;
             var afileInst = am.LoadAssetsFileFromBundle(bun, 0, loadDeps: false);
+            if (afileInst?.file == null) return null;
             var textures = afileInst.file.GetAssetsOfType(AssetClassID.Texture2D).ToList();
             if (textures.Count == 0) return null;
 
@@ -309,7 +330,8 @@ public static class GameBundleScanner
             {
                 var bf = am.GetBaseField(afileInst, info);
                 if (bf == null) continue;
-                string name = bf["m_Name"].AsString;
+                string? name = bf["m_Name"].AsString;
+                if (string.IsNullOrEmpty(name)) continue;
                 if (!string.IsNullOrEmpty(song.CoverAssetName) &&
                     string.Equals(name, song.CoverAssetName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -342,14 +364,17 @@ public static class GameBundleScanner
 
             int w = tex.m_Width;
             int h = tex.m_Height;
+            long strideLong = (long)w * 4;
+            if (strideLong <= 0 || strideLong > int.MaxValue || (long)h * strideLong > bgra.Length)
+                return null;
+
+            int stride = (int)strideLong;
             byte[] flipped = new byte[bgra.Length];
-            int stride = w * 4;
             for (int y = 0; y < h; y++)
             {
                 int srcOffset = (h - 1 - y) * stride;
                 int dstOffset = y * stride;
-                if (srcOffset + stride <= bgra.Length && dstOffset + stride <= flipped.Length)
-                    Buffer.BlockCopy(bgra, srcOffset, flipped, dstOffset, stride);
+                Buffer.BlockCopy(bgra, srcOffset, flipped, dstOffset, stride);
             }
             return (w, h, flipped);
         }
@@ -391,7 +416,9 @@ public static class GameBundleScanner
         try
         {
             var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
+            if (bun?.file == null) return null;
             var afileInst = am.LoadAssetsFileFromBundle(bun, 0, loadDeps: false);
+            if (afileInst?.file == null) return null;
             foreach (var info in afileInst.file.GetAssetsOfType(AssetClassID.AudioClip))
             {
                 var bf = am.GetBaseField(afileInst, info);
@@ -465,6 +492,7 @@ public static class GameBundleScanner
             if (!string.IsNullOrEmpty(source) && size > 0)
             {
                 string fileName = Path.GetFileName(source);
+                if (string.IsNullOrEmpty(fileName)) return null;
                 foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
                 {
                     if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||

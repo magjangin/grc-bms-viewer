@@ -101,6 +101,65 @@ public sealed class BmsExportRulesTests
         Assert.Equal("A_B (2).bms", FileNameSanitizer.MakeUniqueFileName("A:B", ".bms", used));
     }
 
+    [Fact]
+    public void Parse_HandlesUtf8BomNullEntriesAndDeterministicSubLaneOrder()
+    {
+        const string musicJson = "\uFEFF" + """
+            { "Id": 1, "bpmMap": [ null, { "StartSample": 0, "SetBPM": 120 }, { "StartSample": 48000, "SetBPM": 0 } ] }
+            """;
+        const string notesJson = "\uFEFF" + """
+            { "allNoteData": [
+                null,
+                { "PerfectSample": 48000, "LaneLeftRightID": 0, "SubLaneID": 3 },
+                { "PerfectSample": 48000, "LaneLeftRightID": 0, "SubLaneID": 2, "ConnectNodeDataArray": [ null, { "PerfectSample": 96000 } ] }
+            ] }
+            """;
+
+        var chart = GrcJsonParser.Parse("song", "song_HARD", musicJson, notesJson);
+        Assert.Single(chart.BpmEvents);
+        Assert.Equal(2, chart.Notes.Count);
+        Assert.Equal(2, chart.Notes[0].LaneIndex);
+        Assert.True(chart.Notes[0].IsHold);
+        Assert.Equal(3, chart.Notes[1].LaneIndex);
+    }
+
+    [Fact]
+    public void Export_SkipsZeroOrNonFiniteBpmChangesAndUsesFallbackInitialBpm()
+    {
+        var chart = new ParsedChart(
+            GameKind.Grc,
+            "song",
+            "HARD",
+            double.NaN,
+            2.0,
+            ["L0"],
+            [new ParsedNote(0.0, 0.0, 0.0, 0.0, 0, "L0", NoteKind.Tap)],
+            [
+                new BpmEvent(0.0, 0.0, double.NaN),
+                new BpmEvent(0.5, 0.25, 0.0),
+                new BpmEvent(1.0, 0.5, 0.0001),
+                new BpmEvent(1.5, 0.75, 150.0)
+            ],
+            "raw");
+
+        var result = BmsExporter.Export(chart);
+        Assert.Contains("#BPM 120" + Environment.NewLine, result.Text);
+        Assert.Contains("#BPM01 150" + Environment.NewLine, result.Text);
+        Assert.DoesNotContain("#BPM02", result.Text);
+        Assert.DoesNotContain("#BPM01 0", result.Text);
+    }
+
+    [Fact]
+    public void EventGrid_RejectsNonFiniteAndOverflowBeats()
+    {
+        var grid = new BmsEventGrid();
+        Assert.False(grid.PlaceTap(double.NaN, "16", "01"));
+        Assert.False(grid.PlaceTap(double.PositiveInfinity, "16", "01"));
+        Assert.False(grid.PlaceHold(0.0, double.NaN, "16", "02", "19"));
+        Assert.False(grid.PlaceTap((double)int.MaxValue + 10.0, "16", "01"));
+        Assert.Equal(4, grid.MergedCount);
+    }
+
     private static void AssertOffsetConstant(ParsedChart chart, BmsExportResult result, double beatShift)
     {
         var changes = chart.BpmEvents.Skip(1).Select(b => (b.MeasureBeat, b.Bpm)).ToList();

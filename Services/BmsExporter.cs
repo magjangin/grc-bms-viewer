@@ -34,7 +34,8 @@ public static class BmsExporter
         sb.AppendLine("#PLAYER 1");
         sb.AppendLine($"#TITLE {titleOverride ?? chart.SongId} [{chart.ChartName}]");
         sb.AppendLine($"#SUBTITLE {chart.Game}");
-        sb.AppendLine($"#BPM {chart.InitialBpm.ToString("0.###", CultureInfo.InvariantCulture)}");
+        double initialBpm = double.IsFinite(chart.InitialBpm) && chart.InitialBpm > 0 ? chart.InitialBpm : 120.0;
+        sb.AppendLine($"#BPM {initialBpm.ToString("0.###", CultureInfo.InvariantCulture)}");
         sb.AppendLine($"#BMSEDITER_PROFILE {profile}");
 
         var warnings = new List<string>();
@@ -45,7 +46,9 @@ public static class BmsExporter
         int droppedBpmChanges = 0;
         foreach (var ev in chart.BpmEvents.Skip(1))
         {
+            if (!double.IsFinite(ev.Bpm) || ev.Bpm <= 0) continue;
             double key = Math.Round(ev.Bpm, 3);
+            if (key <= 0) continue;
             if (!bpmIds.ContainsKey(key))
             {
                 if (bpmIds.Count >= MaxBpmTableSize)
@@ -71,7 +74,7 @@ public static class BmsExporter
         double beatShift = minBeat < 0 ? Math.Ceiling(-minBeat) : 0.0;
 
         double? offsetMs = ComputeEditorOffsetMs(chart, emittedBpmChanges, beatShift);
-        if (offsetMs is { } off)
+        if (offsetMs is { } off && double.IsFinite(off))
         {
             if (Math.Abs(off) > EditorOffsetLimitMs)
             {
@@ -176,7 +179,10 @@ public static class BmsExporter
             return null;
         }
 
-        double chartSec = ChartSecondsAt(Math.Round(chart.InitialBpm, 3), emittedBpmChanges, anchorBeat + beatShift, beatShift);
+        double roundedInitial = double.IsFinite(chart.InitialBpm) && chart.InitialBpm > 0
+            ? Math.Round(chart.InitialBpm, 3)
+            : 120.0;
+        double chartSec = ChartSecondsAt(roundedInitial, emittedBpmChanges, anchorBeat + beatShift, beatShift);
         return (chartSec - anchorTimeSec) * 1000.0;
     }
 
