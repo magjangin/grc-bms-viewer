@@ -160,6 +160,61 @@ public sealed class BmsExportRulesTests
         Assert.Equal(4, grid.MergedCount);
     }
 
+    [Fact]
+    public void Export_FallsBackTo120WhenInitialBpmRoundsToZero()
+    {
+        var chart = new ParsedChart(
+            GameKind.Grc,
+            "song",
+            "HARD",
+            0.0001,
+            2.0,
+            ["L0"],
+            [new ParsedNote(1.0, 1.0, 0.5, 0.5, 0, "L0", NoteKind.Tap)],
+            [new BpmEvent(1.0, 0.5, 0.0001)],
+            "raw");
+
+        var result = BmsExporter.Export(chart);
+        Assert.Contains("#BPM 120" + Environment.NewLine, result.Text);
+        Assert.DoesNotContain("#BPM 0" + Environment.NewLine, result.Text);
+        Assert.Equal(0.0, result.OffsetMs, 6);
+    }
+
+    [Fact]
+    public void Export_IgnoresNonFiniteMeasureBeatsWhenComputingShiftAndBpmChanges()
+    {
+        var chart = new ParsedChart(
+            GameKind.Grc,
+            "song",
+            "HARD",
+            120.0,
+            2.0,
+            ["L0"],
+            [
+                new ParsedNote(0.0, 0.0, double.NegativeInfinity, double.NegativeInfinity, 0, "L0", NoteKind.Tap),
+                new ParsedNote(0.0, 0.0, 0.0, 0.0, 0, "L0", NoteKind.Tap)
+            ],
+            [
+                new BpmEvent(0.0, 0.0, 120.0),
+                new BpmEvent(1.0, double.NaN, 150.0)
+            ],
+            "raw");
+
+        var result = BmsExporter.Export(chart);
+        Assert.DoesNotContain("#BPM01", result.Text);
+        Assert.Single(BmsTestReader.Events(result.Text, "16"));
+        Assert.Equal(1, result.MergedNotes);
+    }
+
+    [Fact]
+    public void Sanitize_DoesNotSplitSurrogatePairAtMaxLength()
+    {
+        string input = new string('a', 119) + "🎵tail";
+        string sanitized = FileNameSanitizer.Sanitize(input);
+        Assert.Equal(119, sanitized.Length);
+        Assert.DoesNotContain(sanitized, char.IsHighSurrogate);
+    }
+
     private static void AssertOffsetConstant(ParsedChart chart, BmsExportResult result, double beatShift)
     {
         var changes = chart.BpmEvents.Skip(1).Select(b => (b.MeasureBeat, b.Bpm)).ToList();

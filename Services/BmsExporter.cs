@@ -34,7 +34,7 @@ public static class BmsExporter
         sb.AppendLine("#PLAYER 1");
         sb.AppendLine($"#TITLE {titleOverride ?? chart.SongId} [{chart.ChartName}]");
         sb.AppendLine($"#SUBTITLE {chart.Game}");
-        double initialBpm = double.IsFinite(chart.InitialBpm) && chart.InitialBpm > 0 ? chart.InitialBpm : 120.0;
+        double initialBpm = NormalizeInitialBpm(chart.InitialBpm);
         sb.AppendLine($"#BPM {initialBpm.ToString("0.###", CultureInfo.InvariantCulture)}");
         sb.AppendLine($"#BMSEDITER_PROFILE {profile}");
 
@@ -46,7 +46,7 @@ public static class BmsExporter
         int droppedBpmChanges = 0;
         foreach (var ev in chart.BpmEvents.Skip(1))
         {
-            if (!double.IsFinite(ev.Bpm) || ev.Bpm <= 0) continue;
+            if (!double.IsFinite(ev.MeasureBeat) || !double.IsFinite(ev.Bpm) || ev.Bpm <= 0) continue;
             double key = Math.Round(ev.Bpm, 3);
             if (key <= 0) continue;
             if (!bpmIds.ContainsKey(key))
@@ -68,9 +68,17 @@ public static class BmsExporter
             warnings.Add($"BPM 종류가 {MaxBpmTableSize}개를 넘어 BPM 변경 {droppedBpmChanges}개를 출력하지 못했습니다");
 
         // 0마디보다 앞선 노트가 있으면 마디 단위로 뒤로 밀어 전부 담는다 (오프셋에 반영됨)
-        double minBeat = chart.Notes.Count > 0 ? chart.Notes.Min(n => n.MeasureBeat) : 0.0;
-        if (chart.BpmEvents.Count > 0)
-            minBeat = Math.Min(minBeat, chart.BpmEvents.Min(b => b.MeasureBeat));
+        double minBeat = 0.0;
+        foreach (var n in chart.Notes)
+        {
+            if (double.IsFinite(n.MeasureBeat) && n.MeasureBeat < minBeat)
+                minBeat = n.MeasureBeat;
+        }
+        foreach (var b in chart.BpmEvents)
+        {
+            if (double.IsFinite(b.MeasureBeat) && b.MeasureBeat < minBeat)
+                minBeat = b.MeasureBeat;
+        }
         double beatShift = minBeat < 0 ? Math.Ceiling(-minBeat) : 0.0;
 
         double? offsetMs = ComputeEditorOffsetMs(chart, emittedBpmChanges, beatShift);
@@ -179,12 +187,13 @@ public static class BmsExporter
             return null;
         }
 
-        double roundedInitial = double.IsFinite(chart.InitialBpm) && chart.InitialBpm > 0
-            ? Math.Round(chart.InitialBpm, 3)
-            : 120.0;
+        double roundedInitial = Math.Round(NormalizeInitialBpm(chart.InitialBpm), 3);
         double chartSec = ChartSecondsAt(roundedInitial, emittedBpmChanges, anchorBeat + beatShift, beatShift);
         return (chartSec - anchorTimeSec) * 1000.0;
     }
+
+    private static double NormalizeInitialBpm(double bpm) =>
+        double.IsFinite(bpm) && Math.Round(bpm, 3) > 0 ? bpm : 120.0;
 
     /// <summary>#BPM과 마디(1.0 = 4/4 한 마디) 위치에 놓인 BPM 변경만으로 계산한 차트 시각(초).</summary>
     public static double ChartSecondsAt(double initialBpm, IReadOnlyList<(double Beat, double Bpm)> bpmChanges, double beat, double beatShift = 0.0)

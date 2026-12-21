@@ -51,5 +51,6 @@ public sealed class ResourceGuardTests
     {
         Assert.True(GameBundleScanner.IsValidResourceSlice(100, 1000, 0, 500, streamLength: -1));
         Assert.False(GameBundleScanner.IsValidResourceSlice(100, 1000, 900, 500, streamLength: -1));
+        Assert.False(GameBundleScanner.IsValidResourceSlice(long.MaxValue - 10, 1000, 100, 10, streamLength: -1));
     }
 }

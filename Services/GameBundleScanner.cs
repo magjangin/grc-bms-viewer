@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Text;
 using AssetsTools.NET;
@@ -354,29 +355,40 @@ public static class GameBundleScanner
 
             if (chosenBf == null) return null;
             var tex = TextureFile.ReadTextureFile(chosenBf);
-            byte[] rawTex = tex.FillPictureData(afileInst);
-            if (rawTex == null || rawTex.Length == 0 || tex.m_Width <= 0 || tex.m_Height <= 0)
+            if (tex.m_Width <= 0 || tex.m_Height <= 0)
                 return null;
-
-            byte[] bgra = tex.DecodeTextureRaw(rawTex, useBgra: true);
-            if (bgra == null || bgra.Length == 0)
-                return null;
-
             int w = tex.m_Width;
             int h = tex.m_Height;
             long strideLong = (long)w * 4;
-            if (strideLong <= 0 || strideLong > int.MaxValue || (long)h * strideLong > bgra.Length)
+            if (strideLong <= 0 || strideLong > int.MaxValue || strideLong > MaxResourceBytes || h > MaxResourceBytes / strideLong)
+                return null;
+
+            byte[] rawTex = tex.FillPictureData(afileInst);
+            if (rawTex == null || rawTex.Length == 0)
+                return null;
+
+            byte[] bgra = tex.DecodeTextureRaw(rawTex, useBgra: true);
+            if (bgra == null || bgra.Length == 0 || (long)h * strideLong > bgra.Length)
                 return null;
 
             int stride = (int)strideLong;
-            byte[] flipped = new byte[bgra.Length];
-            for (int y = 0; y < h; y++)
+            byte[] rowBuf = ArrayPool<byte>.Shared.Rent(stride);
+            try
             {
-                int srcOffset = (h - 1 - y) * stride;
-                int dstOffset = y * stride;
-                Buffer.BlockCopy(bgra, srcOffset, flipped, dstOffset, stride);
+                for (int y = 0; y < h / 2; y++)
+                {
+                    int top = y * stride;
+                    int bottom = (h - 1 - y) * stride;
+                    Buffer.BlockCopy(bgra, top, rowBuf, 0, stride);
+                    Buffer.BlockCopy(bgra, bottom, bgra, top, stride);
+                    Buffer.BlockCopy(rowBuf, 0, bgra, bottom, stride);
+                }
             }
-            return (w, h, flipped);
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rowBuf);
+            }
+            return (w, h, bgra);
         }
         catch
         {
@@ -393,17 +405,21 @@ public static class GameBundleScanner
         // 1. STARTRAIL: FMOD .bank 파일 내부 FSB5 추출
         if (!string.IsNullOrWhiteSpace(song.AudioBankPath) && File.Exists(song.AudioBankPath))
         {
-            byte[] bankBytes = File.ReadAllBytes(song.AudioBankPath);
-            int fsbIdx = bankBytes.AsSpan().IndexOf("FSB5"u8);
-            if (fsbIdx >= 0 &&
-                FsbLoader.TryLoadFsbFromByteArray(bankBytes[fsbIdx..], out var bank) &&
-                bank != null &&
-                bank.Samples.Count > 0 &&
-                bank.Samples[0].RebuildAsStandardFileFormat(out byte[]? audio, out string? ext) &&
-                audio != null &&
-                !string.IsNullOrEmpty(ext))
+            long bankLen = new FileInfo(song.AudioBankPath).Length;
+            if (bankLen > 0 && bankLen <= MaxResourceBytes)
             {
-                return (audio, ext);
+                byte[] bankBytes = File.ReadAllBytes(song.AudioBankPath);
+                int fsbIdx = bankBytes.AsSpan().IndexOf("FSB5"u8);
+                if (fsbIdx >= 0 &&
+                    FsbLoader.TryLoadFsbFromByteArray(bankBytes[fsbIdx..], out var bank) &&
+                    bank != null &&
+                    bank.Samples.Count > 0 &&
+                    bank.Samples[0].RebuildAsStandardFileFormat(out byte[]? audio, out string? ext) &&
+                    audio != null &&
+                    !string.IsNullOrEmpty(ext))
+                {
+                    return (audio, ext);
+                }
             }
         }
 
@@ -470,6 +486,8 @@ public static class GameBundleScanner
         if (size > MaxResourceBytes || size > int.MaxValue)
             return false;
         if (offset > dirSize || size > dirSize - offset)
+            return false;
+        if (dirOffset > long.MaxValue - offset)
             return false;
         if (streamLength >= 0)
         {

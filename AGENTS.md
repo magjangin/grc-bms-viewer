@@ -11,4 +11,4 @@ dotnet test "H:\source\repos\grc-bms-viewer\GrcBmsViewer.Tests\GrcBmsViewer.Test
 dotnet run --project "H:\source\repos\grc-bms-viewer\GrcBmsViewer.csproj" -c Release
 ```
 
-- 단위 테스트: `GrcBmsViewer.Tests` (xUnit, 28개 케이스 — 오디오 오프셋, 음수 마디 시프트, 홀드 끝 보존, SubLane 2/3 병합 보고, 파일명 정제/중복 방지, 리소스 조각/512MB 상한 가드, UTF-8 BOM/`null`/비유한 값 가드).
+- 단위 테스트: `GrcBmsViewer.Tests` (xUnit, 31개 케이스 — 오디오 오프셋, 음수 마디 시프트, 홀드 끝 보존, SubLane 2/3 병합 보고, 파일명 정제/중복 방지/서로게이트 절단 가드, 리소스 조각/512MB 상한/오버플로 가드, UTF-8 BOM/`null`/비유한 값/초기 BPM `0` 반올림 가드).
