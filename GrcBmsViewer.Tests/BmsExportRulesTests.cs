@@ -67,7 +67,7 @@ public sealed class BmsExportRulesTests
     }
 
     [Fact]
-    public void Export_ReportsSimultaneousSubLanes2And3MappedToChannel12()
+    public void Export_KeepsBothSimultaneousSubLanes2And3MappedToChannel12()
     {
         const string notesJson = """
             { "allNoteData": [
@@ -77,9 +77,36 @@ public sealed class BmsExportRulesTests
             """;
         var result = BmsExporter.Export(GrcJsonParser.Parse("song", "song_HARD", MusicJson, notesJson));
 
-        Assert.Equal(1, result.MergedNotes);
-        Assert.Contains("1개 노트가 겹쳐 합쳐졌습니다", result.WarningText);
-        Assert.Single(BmsTestReader.Events(result.Text, "12"));
+        Assert.Equal(0, result.MergedNotes);
+        var events = BmsTestReader.Events(result.Text, "12");
+        Assert.Equal(["01", "01"], events.Select(e => e.Code).ToArray());
+        Assert.Equal(1.0 / 768, events[1].Beat - events[0].Beat, 9);
+    }
+
+    [Fact]
+    public void Export_KeepsHoldThatStartsTogetherWithTapOnSameLane()
+    {
+        // 실제 채보(GV1_012_HARD 등)에는 같은 레인·같은 순간에 단노트와 홀드가 함께 있다
+        const string notesJson = """
+            { "allNoteData": [
+                { "PerfectSample": 96000, "LaneLeftRightID": 1, "SubLaneID": 0 },
+                { "PerfectSample": 96000, "LaneLeftRightID": 1, "SubLaneID": 0, "ConnectNodeDataArray": [ { "PerfectSample": 192000 } ] }
+            ] }
+            """;
+        var result = BmsExporter.Export(GrcJsonParser.Parse("song", "song_HARD", MusicJson, notesJson));
+
+        Assert.Equal(0, result.MergedNotes);
+        Assert.Equal(["01", "02", "19"], BmsTestReader.Events(result.Text, "14").Select(e => e.Code).ToArray());
+    }
+
+    [Fact]
+    public void EventGrid_ReportsNotesThatDoNotFitEvenInNeighborSlots()
+    {
+        var grid = new BmsEventGrid();
+        for (int i = 0; i < 3; i++)
+            Assert.True(grid.PlaceTap(0.25, "11", "01"));
+        Assert.False(grid.PlaceTap(0.25, "11", "01"));
+        Assert.Equal(1, grid.MergedCount);
     }
 
     [Theory]

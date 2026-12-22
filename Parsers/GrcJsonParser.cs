@@ -129,11 +129,8 @@ public static class GrcJsonParser
             ));
         }
 
-        notes.Sort((a, b) =>
-        {
-            int c = a.TimeSec.CompareTo(b.TimeSec);
-            return c != 0 ? c : a.LaneIndex.CompareTo(b.LaneIndex);
-        });
+        // 같은 시각·같은 레인이면 채보에 적힌 순서를 지킨다 (List.Sort는 뒤섞는다)
+        notes = notes.OrderBy(n => n.TimeSec).ThenBy(n => n.LaneIndex).ToList();
         double duration = notes.Count > 0 ? notes.Max(n => n.EndTimeSec) : 0;
         var preview = cleanNotesJson.Length <= 12000 ? cleanNotesJson : cleanNotesJson[..12000] + "\n... (생략됨)";
 
