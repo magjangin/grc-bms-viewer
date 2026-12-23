@@ -352,7 +352,6 @@ public partial class MainWindow : Window
             StatusText.Text = $"{song.Title} 추출 중 (ogg + 커버 + BMS)...";
 
             string outDir = Path.Combine(parentDir, FileNameSanitizer.Sanitize(song.Id, "song"));
-            Directory.CreateDirectory(outDir);
 
             int bmsSaved = 0;
             int mergedNotes = 0;
@@ -360,6 +359,7 @@ public partial class MainWindow : Window
             bool audioSaved = false;
             await Task.Run(() =>
             {
+                Directory.CreateDirectory(outDir);
                 var audio = GameBundleScanner.ExtractAudioBytes(song);
                 if (audio is { } a)
                 {

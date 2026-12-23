@@ -32,7 +32,9 @@ public static class BmsExporter
         var sb = new StringBuilder();
         sb.AppendLine("*---------------------- HEADER FIELD");
         sb.AppendLine("#PLAYER 1");
-        sb.AppendLine($"#TITLE {titleOverride ?? chart.SongId} [{chart.ChartName}]");
+        string safeTitle = (titleOverride ?? chart.SongId).Replace('\r', ' ').Replace('\n', ' ');
+        string safeChartName = chart.ChartName.Replace('\r', ' ').Replace('\n', ' ');
+        sb.AppendLine($"#TITLE {safeTitle} [{safeChartName}]");
         sb.AppendLine($"#SUBTITLE {chart.Game}");
         double initialBpm = NormalizeInitialBpm(chart.InitialBpm);
         sb.AppendLine($"#BPM {initialBpm.ToString("0.###", CultureInfo.InvariantCulture)}");
@@ -187,6 +189,9 @@ public static class BmsExporter
             return null;
         }
 
+        if (!double.IsFinite(anchorBeat) || !double.IsFinite(anchorTimeSec))
+            return null;
+
         double roundedInitial = Math.Round(NormalizeInitialBpm(chart.InitialBpm), 3);
         double chartSec = ChartSecondsAt(roundedInitial, emittedBpmChanges, anchorBeat + beatShift, beatShift);
         return (chartSec - anchorTimeSec) * 1000.0;
@@ -198,16 +203,18 @@ public static class BmsExporter
     /// <summary>#BPM과 마디(1.0 = 4/4 한 마디) 위치에 놓인 BPM 변경만으로 계산한 차트 시각(초).</summary>
     public static double ChartSecondsAt(double initialBpm, IReadOnlyList<(double Beat, double Bpm)> bpmChanges, double beat, double beatShift = 0.0)
     {
+        if (!double.IsFinite(beat)) return 0.0;
         double sec = 0.0;
         double curBeat = 0.0;
-        double bpm = initialBpm > 0 ? initialBpm : 120.0;
+        double bpm = double.IsFinite(initialBpm) && initialBpm > 0 ? initialBpm : 120.0;
         foreach (var (changeBeat, changeBpm) in bpmChanges.OrderBy(c => c.Beat))
         {
+            if (!double.IsFinite(changeBeat)) continue;
             double b = Math.Max(0, changeBeat + beatShift);
             if (b >= beat) break;
             sec += (b - curBeat) * 240.0 / bpm;
             curBeat = b;
-            if (changeBpm > 0) bpm = changeBpm;
+            if (double.IsFinite(changeBpm) && changeBpm > 0) bpm = changeBpm;
         }
         return sec + (beat - curBeat) * 240.0 / bpm;
     }

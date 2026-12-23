@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
@@ -366,7 +367,9 @@ public static class GameBundleScanner
 
             if (chosenBf == null) return null;
             var tex = TextureFile.ReadTextureFile(chosenBf);
-            if (tex.m_Width <= 0 || tex.m_Height <= 0)
+            if (tex.m_Width <= 0 || tex.m_Height <= 0 || tex.m_Width > 16384 || tex.m_Height > 16384)
+                return null;
+            if (tex.m_StreamData.offset > long.MaxValue || tex.m_StreamData.size > MaxResourceBytes)
                 return null;
             int w = tex.m_Width;
             int h = tex.m_Height;
@@ -401,8 +404,9 @@ public static class GameBundleScanner
             }
             return (w, h, bgra);
         }
-        catch
+        catch (Exception ex)
         {
+            Trace.TraceWarning($"[GrcBmsViewer] 커버 로드 실패 ({song.Id}): {ex.Message}");
             return null;
         }
         finally
@@ -468,8 +472,9 @@ public static class GameBundleScanner
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Trace.TraceWarning($"[GrcBmsViewer] 오디오 추출 실패 ({song.Id}): {ex.Message}");
             return null;
         }
         finally
@@ -525,20 +530,23 @@ public static class GameBundleScanner
                 foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
                 {
                     if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
-                        dir.Name.EndsWith(fileName, StringComparison.OrdinalIgnoreCase))
+                        Path.GetFileName(dir.Name).Equals(fileName, StringComparison.OrdinalIgnoreCase))
                     {
                         var reader = bunInst.file.DataReader;
                         long streamLength = reader.BaseStream.CanSeek ? reader.BaseStream.Length : -1;
                         if (!IsValidResourceSlice(dir.Offset, dir.DecompressedSize, offset, size, streamLength))
                             return null;
                         reader.Position = dir.Offset + offset;
-                        return reader.ReadBytes((int)size);
+                        byte[] data = reader.ReadBytes((int)size);
+                        return data.Length == (int)size ? data : null;
                     }
                 }
             }
         }
 
         var rawData = bf["m_AudioData"]["Array"];
-        return !rawData.IsDummy ? rawData.AsByteArray : null;
+        if (rawData.IsDummy) return null;
+        byte[]? bytes = rawData.AsByteArray;
+        return bytes != null && bytes.Length > 0 && bytes.Length <= MaxResourceBytes ? bytes : null;
     }
 }
