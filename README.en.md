@@ -11,6 +11,10 @@ A standalone bundle BMS viewer & exporter for **GUNVOLT RECORDS Cychronicle (GRC
 - Extracts `ArtWork_<ID>` cover art (falls back to `_FULL`) and `PCD_RHYTHM_<ID>` audio (`.ogg`)
 - Generates `.bms` in the `#BMSEDITER_PROFILE gunvolt` format (channels `16, 11, 12, 14, 15, 18`, hold `02`/`19`, flick `03`)
 
+## Tips
+- Pick the game folder with **폴더 찾기…** (Browse) or drop it onto the window.
+- Shortcuts: `Ctrl+F` search, `Ctrl+E` extract to a folder, `Ctrl+S` export `.bms`, `F5` rescan
+
 ## BMS Output Rules
 - Channels and keysound codes follow the `#BMSEDITER_PROFILE` format above.
 - Audio offset: measure 0 is the start of the first `bpmMap` section (`StartSample`/48000 s); earlier notes are shifted by whole measures and the offset accounts for it. `#BMSEDITER_OFFSET <ms>` is written right below `#BMSEDITER_PROFILE` in `0.####` format and omitted when 0 (editor rule: chart time = audio time + ms/1000, limited to ±60000 ms).
@@ -25,7 +29,7 @@ A standalone bundle BMS viewer & exporter for **GUNVOLT RECORDS Cychronicle (GRC
 
 ## Tech Stack
 - `.NET 10.0`
-- `Avalonia 12.2.1`
+- `Avalonia 12.2.2`
 - `AssetsTools.NET 3.0.2`
 - `Fmod5Sharp 3.0.1`
 

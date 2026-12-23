@@ -9,6 +9,10 @@
 - `ArtWork_<ID>` 커버(`_FULL` 폴백) 및 `PCD_RHYTHM_<ID>` 오디오(`.ogg`) 추출
 - `#BMSEDITER_PROFILE gunvolt` (`16, 11, 12, 14, 15, 18` 채널, 홀드 `02`/`19`, 플릭 `03`) 규격으로 `.bms` 생성
 
+## 사용 팁
+- 게임 폴더는 **폴더 찾기…**로 고르거나 창에 끌어다 놓으면 됩니다.
+- 단축키: `Ctrl+F` 검색, `Ctrl+E` 폴더째 추출, `Ctrl+S` `.bms` 내보내기, `F5` 다시 스캔
+
 ## BMS 출력 규칙
 - 채널·키음 코드는 위 `#BMSEDITER_PROFILE` 규격을 따릅니다.
 - 오디오 오프셋: 0마디는 첫 `bpmMap` 구간 시작(`StartSample`/48000초)이며, 그보다 앞선 노트는 마디 단위로 밀어 담고 그만큼 오프셋에 반영합니다. `#BMSEDITER_OFFSET <ms>`는 `#BMSEDITER_PROFILE` 바로 아래에 `0.####` 형식으로 쓰며, 0이면 생략합니다 (에디터 규칙: 차트 시각 = 오디오 시각 + ms/1000, ±60000ms 제한).
@@ -23,7 +27,7 @@
 
 ## 기술 스택
 - `.NET 10.0`
-- `Avalonia 12.2.1`
+- `Avalonia 12.2.2`
 - `AssetsTools.NET 3.0.2`
 - `Fmod5Sharp 3.0.1`
 
