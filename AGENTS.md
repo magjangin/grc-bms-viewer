@@ -11,7 +11,7 @@ dotnet test "H:\source\repos\grc-bms-viewer\GrcBmsViewer.Tests\GrcBmsViewer.Test
 dotnet run --project "H:\source\repos\grc-bms-viewer\GrcBmsViewer.csproj" -c Release
 ```
 
-- 단위 테스트: `GrcBmsViewer.Tests` (xUnit, 33개 케이스 — 오디오 오프셋, 음수 마디 시프트, 홀드 끝 보존, SubLane 2/3·단노트+홀드 동시 노트 보존, 파일명 정제/중복 방지/서로게이트 절단 가드, 리소스 조각/512MB 상한/오버플로 가드, UTF-8 BOM/`null`/비유한 값/초기 BPM `0` 반올림 가드).
+- 단위 테스트: `GrcBmsViewer.Tests` (xUnit, 47개 케이스 — 오디오 오프셋, 음수 마디 시프트, 홀드 끝 보존, SubLane 2/3·단노트+홀드 동시 노트 보존, 파일명 정제/중복 방지/서로게이트 절단 가드, 리소스 조각/512MB 상한/오버플로 가드, UTF-8 BOM/`null`/비유한 값/초기 BPM `0` 반올림 가드).
 
 ## 동시 노트 처리 (2026-12-22)
 
@@ -27,3 +27,15 @@ dotnet run --project "H:\source\repos\grc-bms-viewer\GrcBmsViewer.csproj" -c Rel
 - `Styles/Hwa.axaml`은 도구 31곳이 함께 쓰는 공통 모양이다(버튼·탭 크기, 카드, 순서 번호, 빈 목록 안내). **이 저장소에서만 고치지 말 것.** 이 도구에만 필요한 모양은 `App.axaml`이나 화면 파일에 둔다. 강조색과 바탕색은 `App.axaml`의 `FluentTheme.Palettes`에 있다.
 - 빈 목록에는 다음에 할 일을 적는다(`StackPanel Classes="empty"`). 목록 항목 수 바인딩은 `IsVisible="{Binding !#목록이름.ItemCount}"`.
 - 화면 확인은 Avalonia.Headless로 실제 앱을 창 없이 띄워 그림으로 뽑아서 했다(어두운 테마). 마우스로 직접 눌러 보는 실기는 하지 않았다.
+
+## 곡 목록과 자켓 (2026-12-23)
+
+- 왼쪽 목록은 리듬게임 곡 목록처럼 **맨 왼쪽에 자켓**이 온다. 자켓을 빼거나 글자만 있는 목록으로 되돌리지 말 것(사용자 요청).
+- 자켓 출처: `ArtWork_<곡ID>`(상세 화면의 커버와 같음, `_FULL` 폴백 포함). 시험용·튜토리얼 채보 19개는 그림이 없다.
+- 제목 출처: 언어 표 `MusicNameTable`. 키 목록과 언어별 글이 서로 다른 번들에 있어 `GrcTitles`가 모아서 맞추고 한국어 → 일본어 → 영어 순으로 쓴다. `_FULL`은 표에 없어 원래 제목 뒤에 `(FULL)`을 붙인다.
+- 화면에 보이는 제목·아티스트는 목록과 상세 제목에만 쓴다. BMS의 `#TITLE`과 추출 폴더 이름은 전과 같다.
+- `Jackets/`와 `Styles/SongList.axaml`은 BMS 뷰어 8곳이 함께 쓰는 같은 파일이다. **한 곳만 고치지 말 것.** 게임마다 다른 것은 자켓 위치(`JacketRef`)와 제목을 정하는 부분뿐이다.
+- 읽는 방식: 화면에 보이는 줄만 요청하고, 방금 보인 것부터 작업자 2개가 읽는다. 한 파일은 한 작업자만 연다. 번들은 풀지 않고 필요한 조각만 읽는다(`unpackIfPacked: false`).
+- 줄인 그림(짧은 변 112px)은 `%LOCALAPPDATA%\hwa-bms-viewer\jackets\grc`에 남아 다음 실행 때 바로 나온다. 게임 파일의 크기나 수정 시각이 바뀌면 새로 읽고, 4000장을 넘으면 오래된 것부터 지운다. 폴더를 통째로 지워도 된다.
+- 자켓을 읽지 못하면 ♪ 칸으로 두고 목록·변환·추출은 그대로 돌아간다.
+- 확인: 실제 게임 자료로 모든 곡의 자켓을 읽어 보고, 창 없이 띄운 앱에서 목록·선택·중간으로 바로 내리기를 그림으로 확인했다.

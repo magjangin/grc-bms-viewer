@@ -7,6 +7,7 @@
 A standalone bundle BMS viewer & exporter for **GUNVOLT RECORDS Cychronicle (GRC)**.
 
 ## Features
+- Song list: jackets on the left like the in-game list, with song titles; search by title or ID
 - Parses `JsonMusicData` / `JsonNoteCreateDataArray` (`48000 Hz`) from `aa\StandaloneWindows64\*.bundle` and `DataAddon\*\*.bundle`
 - Extracts `ArtWork_<ID>` cover art (falls back to `_FULL`) and `PCD_RHYTHM_<ID>` audio (`.ogg`)
 - Generates `.bms` in the `#BMSEDITER_PROFILE gunvolt` format (channels `16, 11, 12, 14, 15, 18`, hold `02`/`19`, flick `03`)

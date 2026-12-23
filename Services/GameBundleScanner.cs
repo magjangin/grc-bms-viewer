@@ -6,6 +6,7 @@ using AssetsTools.NET.Extra;
 using AssetsTools.NET.Texture;
 using Fmod5Sharp;
 using Fmod5Sharp.FmodTypes;
+using Hwa.Jackets;
 using RhythmBmsViewer.Core.Models;
 using RhythmBmsViewer.Core.Parsers;
 
@@ -128,6 +129,7 @@ public static class GameBundleScanner
         var coverBundles = new ConcurrentDictionary<string, (string BundlePath, string AssetName)>(StringComparer.OrdinalIgnoreCase);
         var audioBundles = new ConcurrentDictionary<string, (string BundlePath, string AssetName)>(StringComparer.OrdinalIgnoreCase);
         var chartEntries = new ConcurrentBag<(string SongId, string ChartName, string BundlePath)>();
+        var names = new GrcTitles();
 
         Parallel.ForEach(bundleFiles, file =>
         {
@@ -160,6 +162,10 @@ public static class GameBundleScanner
                         {
                             musicBundles[name] = file;
                         }
+                    }
+                    else if (typeId == AssetClassID.MonoBehaviour)
+                    {
+                        names.Collect(am, afile, info);
                     }
                     else if (typeId == AssetClassID.Texture2D)
                     {
@@ -199,6 +205,7 @@ public static class GameBundleScanner
             }
         });
 
+        var titles = names.Build();
         var grouped = chartEntries
             .GroupBy(e => e.SongId, StringComparer.OrdinalIgnoreCase)
             .Select(g =>
@@ -213,7 +220,11 @@ public static class GameBundleScanner
                 var slots = g.OrderBy(x => x.ChartName, StringComparer.OrdinalIgnoreCase)
                              .Select(x => new ChartSlot(x.ChartName, x.BundlePath, musicBundle))
                              .ToList();
-                return new SongEntry(GameKind.Grc, g.Key, g.Key, slots[0].BundlePath, slots, cover.BundlePath, cover.AssetName, null, audio.BundlePath, audio.AssetName);
+                return new SongEntry(GameKind.Grc, g.Key, g.Key, slots[0].BundlePath, slots, cover.BundlePath, cover.AssetName, null, audio.BundlePath, audio.AssetName)
+                {
+                    GameTitle = GrcTitles.Find(titles, g.Key),
+                    Jacket = cover.BundlePath != null ? new JacketRef(cover.BundlePath, cover.AssetName) : null,
+                };
             })
             .OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();

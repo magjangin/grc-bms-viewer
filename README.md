@@ -5,6 +5,7 @@
 **GUNVOLT RECORDS Cychronicle (GRC)** 전용 독립 번들 BMS 뷰어 & 추출기입니다.
 
 ## 주요 기능
+- 곡 목록: 게임 화면처럼 맨 왼쪽에 자켓이 보이고 곡 제목(한국어)으로 보여 주며, 제목·ID로 검색됩니다.
 - `aa\StandaloneWindows64\*.bundle` 및 `DataAddon\*\*.bundle`에서 `JsonMusicData` / `JsonNoteCreateDataArray` (`48000 Hz`) 파싱
 - `ArtWork_<ID>` 커버(`_FULL` 폴백) 및 `PCD_RHYTHM_<ID>` 오디오(`.ogg`) 추출
 - `#BMSEDITER_PROFILE gunvolt` (`16, 11, 12, 14, 15, 18` 채널, 홀드 `02`/`19`, 플릭 `03`) 규격으로 `.bms` 생성

@@ -7,6 +7,7 @@
 **GUNVOLT RECORDS Cychronicle (GRC)** 专用的独立资源包 BMS 查看器与导出工具。
 
 ## 主要功能
+- 曲目列表：像游戏里一样在最左侧显示封面，并显示曲名；可按曲名或 ID 搜索。
 - 从 `aa\StandaloneWindows64\*.bundle` 和 `DataAddon\*\*.bundle` 解析 `JsonMusicData` / `JsonNoteCreateDataArray`（`48000 Hz`）
 - 提取 `ArtWork_<ID>` 封面图（回退到 `_FULL`）和 `PCD_RHYTHM_<ID>` 音频（`.ogg`）
 - 按 `#BMSEDITER_PROFILE gunvolt`（`16, 11, 12, 14, 15, 18` 通道，长按 `02`/`19`，滑动 `03`）格式生成 `.bms`
