@@ -291,7 +291,7 @@ public partial class MainWindow : Window
             await using var stream = await file.OpenWriteAsync();
             if (stream.CanSeek)
                 stream.SetLength(0);
-            await using var writer = new StreamWriter(stream);
+            await using var writer = new StreamWriter(stream, Utf8NoBom);
             await writer.WriteAsync(bms);
             if (!_closed)
                 StatusText.Text = WithWarning($"저장됨: {file.Name}", warning);
@@ -381,7 +381,7 @@ public partial class MainWindow : Window
                 }
             });
 
-            if (coverBmp != null)
+            if (coverBmp != null && !_closed)
             {
                 await using var fs = File.Create(Path.Combine(outDir, "cover.png"));
                 coverBmp.Save(fs, new PngBitmapEncoderOptions());

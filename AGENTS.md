@@ -25,7 +25,7 @@ dotnet run --project "H:\source\repos\grc-bms-viewer\GrcBmsViewer.csproj" -c Rel
 - 예전에는 192분할에 먼저 반올림하고 칸이 겹칠 때만 768분할을 썼다. 그래서 5·7연음처럼 격자 밖에 놓인 노트가 최대 1/384마디(BPM 120에서 5.2ms) 어긋났다. **192분할로 되돌리지 말 것.**
 - 전체 244개 채보를 GRC2 파서로 다시 읽은 비교: 못 찾은 노트 3 → 0개(최대 1.04ms). 달라진 것은 `Preview_*` 연습 채보뿐이라 다시 뽑지 않아도 된다.
 - 두 판 비교(2026-12-23): 244개 채보의 이벤트가 두 판에서 모두 같다.
-- 테스트: `BmsEventGridPlacementTests` 포함 xUnit 52개 통과.
+- 테스트: `BmsEventGridPlacementTests` 포함 xUnit 57개 통과.
 
 ## 화면 모양 (2026-12-23)
 

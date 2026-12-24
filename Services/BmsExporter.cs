@@ -88,7 +88,7 @@ public static class BmsExporter
         {
             if (Math.Abs(off) > EditorOffsetLimitMs)
             {
-                warnings.Add($"오디오 오프셋 {off:0.#}ms가 에디터 한계(±60000ms)를 넘어 잘렸습니다");
+                warnings.Add($"오디오 오프셋 {off.ToString("0.#", CultureInfo.InvariantCulture)}ms가 에디터 한계(±60000ms)를 넘어 잘렸습니다");
                 off = Math.Clamp(off, -EditorOffsetLimitMs, EditorOffsetLimitMs);
             }
             string offText = off.ToString("0.####", CultureInfo.InvariantCulture);
