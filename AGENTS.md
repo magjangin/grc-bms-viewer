@@ -11,7 +11,7 @@ dotnet test "H:\source\repos\grc-bms-viewer\GrcBmsViewer.Tests\GrcBmsViewer.Test
 dotnet run --project "H:\source\repos\grc-bms-viewer\GrcBmsViewer.csproj" -c Release
 ```
 
-- 단위 테스트: `GrcBmsViewer.Tests` (xUnit, 52개 케이스 — 오디오 오프셋, 음수 마디 시프트, 홀드 끝 보존, SubLane 2/3·단노트+홀드 동시 노트 보존, 파일명 정제/중복 방지/서로게이트 절단 가드, 리소스 조각/512MB 상한/오버플로 가드, UTF-8 BOM/`null`/비유한 값/초기 BPM `0` 반올림 가드).
+- 단위 테스트: `GrcBmsViewer.Tests` (xUnit, 57개 케이스 — 오디오 오프셋, 음수 마디 시프트, 홀드 끝 보존, SubLane 2/3·단노트+홀드 동시 노트 보존, 파일명 정제/중복 방지/서로게이트 절단 가드, 리소스 조각/512MB 상한/오버플로 가드, UTF-8 BOM/`null`/비유한 값/초기 BPM `0` 반올림 가드).
 
 ## 동시 노트 처리 (2026-12-22)
 
@@ -40,6 +40,8 @@ dotnet run --project "H:\source\repos\grc-bms-viewer\GrcBmsViewer.csproj" -c Rel
 
 - 왼쪽 목록은 리듬게임 곡 목록처럼 **맨 왼쪽에 자켓**이 온다. 자켓을 빼거나 글자만 있는 목록으로 되돌리지 말 것(사용자 요청).
 - 자켓 출처: `ArtWork_<곡ID>`(상세 화면의 커버와 같음, `_FULL` 폴백 포함). 시험용·튜토리얼 채보 19개는 그림이 없다.
+- 음원 출처(2026-12-24): `PCD_RHYTHM_<곡ID>`. **`_FULL`은 짧은 판과 같은 음원을 쓴다**(음원 파일이 원래 전곡 길이이고 짧은 판이 앞부분만 쓴다. 게임 코드의 `getMusicIDToString(id, isFullIsSameShort)`와 같은 뜻). 예전에는 자켓만 짧은 판에서 찾아 `_FULL` 11곡에 음원이 없었다.
+- 음원이 끝난 뒤에 노트가 남은 채보가 9개 있다(GV1_004, GV3_006, GV3_010, GVA1_006, GVN_001의 일부 난이도). 게임 원본이 그런 것이므로 변환 오류로 보고 지우지 말 것.
 - 제목 출처: 언어 표 `MusicNameTable`. 키 목록과 언어별 글이 서로 다른 번들에 있어 `GrcTitles`가 모아서 맞추고 한국어 → 일본어 → 영어 순으로 쓴다. `_FULL`은 표에 없어 원래 제목 뒤에 `(FULL)`을 붙인다.
 - 화면에 보이는 제목·아티스트는 목록과 상세 제목에만 쓴다. BMS의 `#TITLE`과 추출 폴더 이름은 전과 같다.
 - `Jackets/`와 `Styles/SongList.axaml`은 BMS 뷰어 8곳이 함께 쓰는 같은 파일이다. **한 곳만 고치지 말 것.** 게임마다 다른 것은 자켓 위치(`JacketRef`)와 제목을 정하는 부분뿐이다.

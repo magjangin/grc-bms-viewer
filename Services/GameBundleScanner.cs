@@ -212,12 +212,8 @@ public static class GameBundleScanner
             .Select(g =>
             {
                 musicBundles.TryGetValue(g.Key, out var musicBundle);
-                if (!coverBundles.TryGetValue(g.Key, out var cover) &&
-                    g.Key.EndsWith("_FULL", StringComparison.OrdinalIgnoreCase))
-                {
-                    coverBundles.TryGetValue(g.Key[..^"_FULL".Length], out cover);
-                }
-                audioBundles.TryGetValue(g.Key, out var audio);
+                var cover = FindWithShortId(coverBundles, g.Key);
+                var audio = FindWithShortId(audioBundles, g.Key);
                 var slots = g.OrderBy(x => x.ChartName, StringComparer.OrdinalIgnoreCase)
                              .Select(x => new ChartSlot(x.ChartName, x.BundlePath, musicBundle))
                              .ToList();
@@ -241,6 +237,15 @@ public static class GameBundleScanner
                 return name[..^suffix.Length];
         }
         return name;
+    }
+
+    /// <summary>긴 판(<c>_FULL</c>)은 자켓과 음원을 짧은 판과 같이 쓴다. 음원 파일이 원래 전곡 길이라 짧은 판이 앞부분만 쓴다.</summary>
+    public static (string BundlePath, string AssetName) FindWithShortId(
+        IReadOnlyDictionary<string, (string BundlePath, string AssetName)> assets, string songId)
+    {
+        if (!assets.TryGetValue(songId, out var found) && songId.EndsWith("_FULL", StringComparison.OrdinalIgnoreCase))
+            assets.TryGetValue(songId[..^"_FULL".Length], out found);
+        return found;
     }
 
     public static IReadOnlyList<ChartSlot> LoadChartSlots(SongEntry song)
