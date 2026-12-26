@@ -18,6 +18,7 @@ public sealed class BmsEventGrid
     private const double SameTimeEpsilon = 1e-9;
     /// <summary>시작보다 앞이나 같은 칸이 된 홀드 끝을 시작 뒤로 옮길 수 있는 최대 칸 수</summary>
     private const int MaxHoldEndPush = 4;
+    private const double MaxMeasure = 1_000_000.0;
 
     private readonly record struct Slot(string Code, bool IsEnd, double Beat);
 
@@ -109,7 +110,7 @@ public sealed class BmsEventGrid
     /// <summary>배치 가능한 칸을 찾는다(상태 변경 없음). 없으면 -1.</summary>
     private long Resolve(string channel, double beat, bool isEnd, long minPos, bool isTap = false)
     {
-        if (!double.IsFinite(beat) || beat > int.MaxValue - 1)
+        if (!double.IsFinite(beat) || beat > MaxMeasure)
             return -1;
         long g = BasePos(beat);
         if (g < minPos)

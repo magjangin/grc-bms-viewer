@@ -58,7 +58,7 @@ public static class BmsExporter
                     droppedBpmChanges++;
                     continue;
                 }
-                bpmIds[key] = (bpmIds.Count + 1).ToString("X2");
+                bpmIds[key] = (bpmIds.Count + 1).ToString("X2", CultureInfo.InvariantCulture);
             }
             // 같은 위치의 BPM 변경이 여러 개면 마지막 값만 유효
             if (emittedBpmChanges.Count > 0 && Math.Abs(emittedBpmChanges[^1].Beat - ev.MeasureBeat) < 1e-9)

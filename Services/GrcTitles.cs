@@ -24,7 +24,8 @@ public sealed class GrcTitles
         if (info.ByteSize < 32) return;
         r.Position = info.GetAbsoluteByteOffset(file.file) + 28;
         int length = r.ReadInt32();
-        if (length is < 14 or > 64 || !Encoding.UTF8.GetString(r.ReadBytes(length)).StartsWith("MusicNameTable", StringComparison.Ordinal)) return;
+        if (length is < 14 or > 64 || info.ByteSize < 32L + length ||
+            !Encoding.UTF8.GetString(r.ReadBytes(length)).StartsWith("MusicNameTable", StringComparison.Ordinal)) return;
 
         var table = am.GetBaseField(file, info);
         if (table["m_Entries"] is { IsDummy: false } entries)
@@ -34,7 +35,10 @@ public sealed class GrcTitles
         }
         else if (table["m_TableData"] is { IsDummy: false } data)
         {
-            _texts[table["m_LocaleId"]["m_Code"].AsString] = data["Array"].ToDictionary(x => x["m_Id"].AsLong, x => x["m_Localized"].AsString);
+            var dict = new Dictionary<long, string>();
+            foreach (var x in data["Array"])
+                dict[x["m_Id"].AsLong] = x["m_Localized"].AsString;
+            _texts[table["m_LocaleId"]["m_Code"].AsString] = dict;
         }
     }
 
