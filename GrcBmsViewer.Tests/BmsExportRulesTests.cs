@@ -113,6 +113,9 @@ public sealed class BmsExportRulesTests
     [InlineData("a<b>c:d\"e/f\\g|h?i*j", "a_b_c_d_e_f_g_h_i_j")]
     [InlineData("name. . ", "name")]
     [InlineData("CON", "_CON")]
+    [InlineData("CONIN$", "_CONIN$")]
+    [InlineData("conout$.bms", "_conout$.bms")]
+    [InlineData("bad\u007fname", "bad_name")]
     [InlineData("aux.bms", "_aux.bms")]
     [InlineData("", "fallback")]
     public void Sanitize_ProducesWindowsSafeNames(string? input, string expected)

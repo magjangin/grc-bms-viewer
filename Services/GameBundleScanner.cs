@@ -137,7 +137,8 @@ public static class GameBundleScanner
             var am = new AssetsManager();
             try
             {
-                var bun = am.LoadBundleFile(file);
+                using var fs = File.OpenRead(file);
+                var bun = am.LoadBundleFile(fs, file, unpackIfPacked: true);
                 if (bun?.file == null) return;
                 var afile = am.LoadAssetsFileFromBundle(bun, 0);
                 if (afile?.file == null) return;
@@ -256,7 +257,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(song.BundlePath);
+            using var fs = File.OpenRead(song.BundlePath);
+            var bun = am.LoadBundleFile(fs, song.BundlePath, unpackIfPacked: true);
             if (bun?.file == null) return slots;
             var afile = am.LoadAssetsFileFromBundle(bun, 0);
             if (afile?.file == null) return slots;
@@ -304,7 +306,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(bundlePath);
+            using var fs = File.OpenRead(bundlePath);
+            var bun = am.LoadBundleFile(fs, bundlePath, unpackIfPacked: true);
             if (bun?.file == null) return null;
             var afile = am.LoadAssetsFileFromBundle(bun, 0);
             if (afile?.file == null) return null;
@@ -336,7 +339,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
+            using var fs = File.OpenRead(bundlePath);
+            var bun = am.LoadBundleFile(fs, bundlePath, unpackIfPacked: true);
             if (bun?.file == null) return null;
             var afileInst = am.LoadAssetsFileFromBundle(bun, 0, loadDeps: false);
             if (afileInst?.file == null) return null;
@@ -451,7 +455,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
+            using var fs = File.OpenRead(bundlePath);
+            var bun = am.LoadBundleFile(fs, bundlePath, unpackIfPacked: true);
             if (bun?.file == null) return null;
             var afileInst = am.LoadAssetsFileFromBundle(bun, 0, loadDeps: false);
             if (afileInst?.file == null) return null;
