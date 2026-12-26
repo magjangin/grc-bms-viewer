@@ -28,17 +28,27 @@ public sealed class GrcTitles
             !Encoding.UTF8.GetString(r.ReadBytes(length)).StartsWith("MusicNameTable", StringComparison.Ordinal)) return;
 
         var table = am.GetBaseField(file, info);
+        if (table == null) return;
         if (table["m_Entries"] is { IsDummy: false } entries)
         {
             foreach (var entry in entries["Array"])
-                _keys[entry["m_Id"].AsLong] = entry["m_Key"].AsString;
+            {
+                string? key = entry["m_Key"].AsString;
+                if (!string.IsNullOrEmpty(key))
+                    _keys[entry["m_Id"].AsLong] = key;
+            }
         }
         else if (table["m_TableData"] is { IsDummy: false } data)
         {
+            string? code = table["m_LocaleId"]["m_Code"].AsString;
+            if (string.IsNullOrEmpty(code)) return;
             var dict = new Dictionary<long, string>();
             foreach (var x in data["Array"])
-                dict[x["m_Id"].AsLong] = x["m_Localized"].AsString;
-            _texts[table["m_LocaleId"]["m_Code"].AsString] = dict;
+            {
+                if (x["m_Localized"].AsString is { } loc)
+                    dict[x["m_Id"].AsLong] = loc;
+            }
+            _texts[code] = dict;
         }
     }
 
