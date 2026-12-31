@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -6,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Hwa.Jackets;
 using RhythmBmsViewer.Core.Models;
 using RhythmBmsViewer.Core.Services;
@@ -32,6 +34,7 @@ public partial class MainWindow : Window
     private static readonly System.Text.UTF8Encoding Utf8NoBom = new(false);
     private bool _exportBusy;
     private bool _closed;
+    private readonly DispatcherTimer _searchTimer;
 
     public MainWindow() : this(null)
     {
@@ -41,6 +44,12 @@ public partial class MainWindow : Window
     {
         _fixedGame = fixedGame;
         InitializeComponent();
+        _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        _searchTimer.Tick += (_, _) =>
+        {
+            _searchTimer.Stop();
+            if (!_closed) ApplyFilter();
+        };
         var jackets = new JacketLoader("grc"); // 곡 목록의 자켓을 읽는다.
         Closed += (_, _) => jackets.Dispose();
         InitGuide();
@@ -94,6 +103,8 @@ public partial class MainWindow : Window
 
     private async Task ScanAsync()
     {
+        if (_closed) return;
+        _searchTimer.Stop();
         var game = SelectedGame;
         var root = PathBox.Text ?? string.Empty;
         int scanGeneration = ++_scanGeneration;
@@ -130,19 +141,38 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnSearchChanged(object? sender, TextChangedEventArgs e) => ApplyFilter();
+    private void OnSearchChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_closed) return;
+        if (string.IsNullOrWhiteSpace(SearchBox.Text))
+        {
+            _searchTimer.Stop();
+            ApplyFilter();
+        }
+        else
+        {
+            _searchTimer.Stop();
+            _searchTimer.Start();
+        }
+    }
 
     private void ApplyFilter()
     {
-        string q = (SearchBox.Text ?? string.Empty).Trim();
+        string q = NormalizeNfc((SearchBox.Text ?? string.Empty).Trim());
         _filteredSongs = string.IsNullOrEmpty(q)
             ? _allSongs
             : _allSongs.Where(s =>
-                s.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                s.GameTitle?.Contains(q, StringComparison.OrdinalIgnoreCase) == true ||
-                s.Artist?.Contains(q, StringComparison.OrdinalIgnoreCase) == true).ToList();
+                ContainsQuery(s.Title, q) ||
+                ContainsQuery(s.GameTitle, q) ||
+                ContainsQuery(s.Artist, q)).ToList();
         SongList.ItemsSource = _filteredSongs.Select(ToRow).ToList();
     }
+
+    private static string NormalizeNfc(string value) =>
+        value.IsNormalized(NormalizationForm.FormC) ? value : value.Normalize(NormalizationForm.FormC);
+
+    private static bool ContainsQuery(string? text, string normalizedQuery) =>
+        !string.IsNullOrEmpty(text) && NormalizeNfc(text).Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase);
 
     private static SongRow ToRow(SongEntry song)
     {
@@ -245,13 +275,19 @@ public partial class MainWindow : Window
         _currentChart = null;
         _currentBms = string.Empty;
         _currentWarning = string.Empty;
+        ChartInfoText.Text = "차트를 불러오는 중...";
+        BmsPreviewBox.Text = string.Empty;
+        RawPreviewBox.Text = string.Empty;
         UpdateExportButtons();
         StatusText.Text = $"{song.Title} / {slot.Name} 읽는 중...";
 
         try
         {
-            var chart = await Task.Run(() => GameBundleScanner.LoadChart(song, slot));
-            var export = await Task.Run(() => BmsExporter.Export(chart, song.Title));
+            var (chart, export) = await Task.Run(() =>
+            {
+                var loaded = GameBundleScanner.LoadChart(song, slot);
+                return (loaded, BmsExporter.Export(loaded, song.Title));
+            });
             if (_closed || generation != _chartLoadGeneration) return; // 그 사이 다른 곡/차트가 선택되거나 창이 닫힘
             string bms = export.Text;
             _currentChart = chart;
@@ -383,8 +419,10 @@ public partial class MainWindow : Window
 
             if (coverBmp != null && !_closed)
             {
-                await using var fs = File.Create(Path.Combine(outDir, "cover.png"));
-                coverBmp.Save(fs, new PngBitmapEncoderOptions());
+                using var ms = new MemoryStream();
+                coverBmp.Save(ms, new PngBitmapEncoderOptions());
+                var pngBytes = ms.ToArray();
+                await Task.Run(() => File.WriteAllBytes(Path.Combine(outDir, "cover.png"), pngBytes));
             }
 
             if (!_closed)
@@ -421,6 +459,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        _searchTimer.Stop();
         _scanGeneration++;
         _songLoadGeneration++;
         _chartLoadGeneration++;
